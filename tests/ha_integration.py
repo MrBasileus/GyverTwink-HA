@@ -1,0 +1,108 @@
+"""Проверка с Home Assistant Core и локальным gt_host без физической платы."""
+import asyncio
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+
+import aiohttp
+from homeassistant import bootstrap, core, loader
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def port(kind):
+    with socket.socket(socket.AF_INET, kind) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+async def test(folder, host, server, count):
+    hass = core.HomeAssistant(folder)
+    loader.async_setup(hass)
+    hass.config.skip_pip = True
+    try:
+        assert await bootstrap.async_from_config_dict({}, hass)
+        await hass.async_start()
+        flow = hass.config_entries.flow
+        form = await flow.async_init("gyvertwink", context={"source":"user"})
+        assert form["type"] == "form", form
+        # Открываем окно обслуживания только на тестовом процессе.
+        server.stdin.write(b"BUTTON3\n")
+        server.stdin.flush()
+        await asyncio.sleep(.2)
+        token = "Test-Local-123"
+        async with aiohttp.ClientSession() as session:
+            async with session.post(f"http://{host}/api/auth",data={"token":token},
+                                    headers={"X-Requested-With":"GyverTwink"}) as response:
+                assert response.status == 200
+        form = await flow.async_configure(form["flow_id"], {"host":host})
+        assert form["errors"]["base"]=="invalid_auth", form
+        values = {"host":host, "token":token}
+        result = await flow.async_configure(form["flow_id"], values)
+        assert result["type"] == "create_entry", result
+        await hass.async_block_till_done()
+        entry = result["result"]
+        print("Entry",entry.state,flush=True)
+        assert entry.state.value=="loaded"
+        duplicate = await flow.async_init("gyvertwink",context={"source":"user"},data=values)
+        assert duplicate["reason"]=="already_configured",duplicate
+        reconfig = await flow.async_init("gyvertwink",context={"source":"reconfigure",
+                                         "entry_id":entry.entry_id},data=values)
+        assert reconfig["reason"]=="reconfigure_successful", reconfig
+        await hass.async_block_till_done()
+        coord = entry.runtime_data
+
+        def entity(domain):
+            return hass.states.async_entity_ids(domain)[0]
+
+        async def service(domain, action, **data):
+            await hass.services.async_call(domain, action, {"entity_id":entity(domain),**data}, blocking=True)
+            await hass.async_block_till_done()
+
+        async with aiohttp.ClientSession() as session:
+            async with session.post(f"http://{host}/api/set", data={"bright":91},
+                                    headers={"X-Requested-With":"GyverTwink","X-GT-Token":token}) as response:
+                assert response.status == 200
+        await coord.async_refresh()
+        assert hass.states.get(entity("light")).attributes["brightness"]==91
+        await service("light","turn_off")
+        assert hass.states.get(entity("light")).state == "off"
+        number, name = (35, "Фейерверк") if count > 35 else (25, "Дыхание")
+        await service("light","turn_on",brightness=127,effect=f"{number}. {name}")
+        assert coord.data["cur"]==number and coord.data["bright"]==127 and coord.data["power"]
+        assert len(hass.states.get(entity("light")).attributes["effect_list"]) == count
+        await service("switch","turn_on")
+        assert hass.states.get(entity("switch")).state=="on"
+        await service("number","set_value",value=17)
+        assert coord.data["period"] == 17
+        await coord.command(("scenes/save",{"slot":0,"name":"Окно","map":0}))
+        await hass.async_block_till_done()
+        await service("button","press")
+        assert coord.data["cur"]!=number
+        await service("scene","turn_on")
+        assert coord.data["cur"]==number
+        await coord.command(("scenes/delete",{"slot":0}))
+        await hass.async_block_till_done()
+        assert hass.states.get(entity("scene")).state=="unavailable"
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        print("OK:",count,"effects, token, duplicate, config flow, light, brightness, effect, switch, number, next, scenes, unload")
+    finally:
+        await hass.async_stop()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        shutil.copytree(ROOT/"custom_components",Path(folder)/"custom_components")
+        sys.path.insert(0,folder)
+        web=port(socket.SOCK_STREAM)
+        env=dict(os.environ,GT_WEB_PORT=str(web),GT_FS_DIR=folder)
+        with subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else ROOT.parent/"GyverTwink_UkWood/tests/gt_host",str(port(socket.SOCK_DGRAM))],
+                              env=env,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL) as server:
+            try:
+                asyncio.run(test(folder,f"127.0.0.1:{web}",server,int(sys.argv[2]) if len(sys.argv)>2 else 50))
+            finally:
+                server.terminate()
