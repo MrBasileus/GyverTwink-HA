@@ -1,6 +1,8 @@
 """Проверка с Home Assistant Core и локальным gt_host без физической платы."""
 import asyncio
 import os
+from ipaddress import ip_address
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from pathlib import Path
 import shutil
 import socket
@@ -32,6 +34,42 @@ async def test(folder, host, server, count):
         assert await bootstrap.async_from_config_dict({}, hass)
         await hass.async_start()
         flow = hass.config_entries.flow
+        services = await loader.async_get_zeroconf(hass)
+        service_type = "_http._tcp.local."
+        assert {"domain":"gyvertwink", "name":"gyvertwink*"} in services[service_type]
+
+        async def discover(name):
+            ip = ip_address("127.0.0.1")
+            info = ZeroconfServiceInfo(
+                ip_address=ip, ip_addresses=[ip], port=int(host.split(":")[1]),
+                hostname="gyvertwink.local.", type=service_type, name=name+"."+service_type,
+                properties={})
+            return await flow.async_init("gyvertwink", context={"source":"zeroconf"}, data=info)
+
+        assert (await discover("other"))["reason"] == "not_supported"
+        advertised = "gyvertwink-123abc" if count == 54 else "gyvertwink"
+        if count == 54:
+            wrong = await discover("gyvertwink-ffffff")
+            mismatch = await flow.async_configure(wrong["flow_id"], {})
+            assert mismatch["errors"]["base"] == "wrong_device"
+            flow.async_abort(wrong["flow_id"])
+            manual = await flow.async_init("gyvertwink", context={"source":"user"}, data={"host":host})
+            await hass.async_block_till_done()
+            old = manual["result"]
+            hass.config_entries.async_update_entry(old, unique_id=None)
+            await old.runtime_data.async_refresh()
+            assert old.unique_id == "123abc"
+            hass.config_entries.async_update_entry(old, data={"host":"http://127.0.0.1:1","token":""})
+            assert (await discover(advertised))["reason"] == "already_configured"
+            await hass.async_block_till_done()
+            assert old.data["host"] == "http://"+host
+            await hass.config_entries.async_remove(old.entry_id)
+            await hass.async_block_till_done()
+        found = await discover(advertised)
+        assert found["step_id"] == "confirm", found
+        assert "http://"+host == found["description_placeholders"]["host"]
+        assert "host" not in found["data_schema"].schema
+        flow.async_abort(found["flow_id"])
         form = await flow.async_init("gyvertwink", context={"source":"user"})
         assert form["type"] == "form", form
         # Открываем окно обслуживания только на тестовом процессе.
@@ -46,12 +84,23 @@ async def test(folder, host, server, count):
         form = await flow.async_configure(form["flow_id"], {"host":host})
         assert form["errors"]["base"]=="invalid_auth", form
         values = {"host":host, "token":token}
-        result = await flow.async_configure(form["flow_id"], values)
+        flow.async_abort(form["flow_id"])
+        found = await discover(advertised)
+        result = await flow.async_configure(found["flow_id"], {"token": token})
         assert result["type"] == "create_entry", result
         await hass.async_block_till_done()
         entry = result["result"]
         print("Entry",entry.state,flush=True)
         assert entry.state.value=="loaded"
+        assert (await discover(advertised))["reason"] == "already_configured"
+        if count == 54:
+            assert entry.unique_id == "123abc"
+            hass.config_entries.async_update_entry(entry, data={"host":"http://127.0.0.1:1","token":token})
+            moved = await discover(advertised)
+            assert moved["step_id"] == "confirm" and entry.data["host"].endswith(":1")
+            confirmed = await flow.async_configure(moved["flow_id"], {"token":token})
+            assert confirmed["type"] == "abort" and entry.data["host"] == "http://"+host, confirmed
+            await hass.async_block_till_done()
         duplicate = await flow.async_init("gyvertwink",context={"source":"user"},data=values)
         assert duplicate["reason"]=="already_configured",duplicate
         reconfig = await flow.async_init("gyvertwink",context={"source":"reconfigure",
@@ -86,6 +135,12 @@ async def test(folder, host, server, count):
 
         choices = hass.states.get(entity("select")).attributes["options"]
         assert len(choices) == count
+        if count == 54:
+            for n in range(50,54):
+                await service("select", "select_option", option=choices[n])
+                assert coord.data["cur"] == n
+                assert hass.states.get(lookup("number","speed")).state == "unavailable"
+            assert choices[53] == "53. Ночник"
         await service("select", "select_option", option=choices[13])
         assert coord.data["cur"] == 13 and not coord.data["power"]
         for key, value in (("speed", 0), ("scale", 255), ("offMin", 123)):
@@ -155,6 +210,6 @@ if __name__ == "__main__":
         with subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else ROOT.parent/"GyverTwink_MrBasileus/tests/gt_host",str(port(socket.SOCK_DGRAM))],
                               env=env,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL) as server:
             try:
-                asyncio.run(test(folder,f"127.0.0.1:{web}",server,int(sys.argv[2]) if len(sys.argv)>2 else 50))
+                asyncio.run(test(folder,f"127.0.0.1:{web}",server,int(sys.argv[2]) if len(sys.argv)>2 else 54))
             finally:
                 server.terminate()

@@ -60,4 +60,6 @@ class Client:
             raise ApiError
         if not isinstance(state["cur"], int) or not 0 <= state["cur"] < state["count"]:
             raise ApiError
+        if "id" in state and (not isinstance(state["id"], str) or not re.fullmatch("[0-9a-f]{6}", state["id"])):
+            raise ApiError
         return state

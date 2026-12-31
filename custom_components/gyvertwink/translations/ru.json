@@ -24,17 +24,27 @@
           "host": "IP или имя устройства",
           "token": "Токен"
         }
+      },
+      "confirm": {
+        "title": "GyverTwink · {host}",
+        "description": "Обнаружена гирлянда по адресу {host}. Проверьте адрес. Введите токен, если включена защита.",
+        "data": {
+          "token": "Токен"
+        }
       }
     },
     "error": {
       "invalid_host": "Проверьте адрес HTTP",
       "cannot_connect": "Нет ответа от GyverTwink",
-      "invalid_auth": "Проверьте токен. После блокировки подождите минуту."
+      "invalid_auth": "Проверьте токен. После блокировки подождите минуту.",
+      "wrong_device": "Ответила другая гирлянда"
     },
     "abort": {
       "already_configured": "Устройство уже добавлено",
       "reauth_successful": "Доступ восстановлен",
-      "reconfigure_successful": "Настройки обновлены"
-    }
+      "reconfigure_successful": "Настройки обновлены",
+      "not_supported": "Неизвестный сервис"
+    },
+    "flow_title": "GyverTwink · {host}"
   }
 }

@@ -35,6 +35,12 @@ class Setting(Entity, NumberEntity):
             self._attr_mode = NumberMode.BOX
 
     @property
+    def available(self):
+        return super().available and not (
+            self.key == "speed" and 50 <= self.coordinator.data["cur"] <= 53
+        )
+
+    @property
     def native_value(self):
         data = self.coordinator.data
         return (data if self.is_interval else data["effect"])[self.key]

@@ -25,6 +25,15 @@ class Coordinator(DataUpdateCoordinator):
 
     async def _read(self):
         state = await self.client.state()
+        # После OTA привязываем уже настроенную запись к идентификатору платы.
+        entry = self.config_entry
+        if (uid := state.get("id")) and uid != entry.unique_id:
+            if entry.unique_id not in (None, entry.data["host"]):
+                raise ApiError("Другая гирлянда по этому адресу")
+            known = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, uid)
+            if known and known != entry:
+                raise ApiError("Гирлянда уже настроена")
+            self.hass.config_entries.async_update_entry(entry, unique_id=uid)
         effect = await self.client.request(f"effect?n={state['cur']}")
         if effect.get("n") != state["cur"]:
             raise ApiError

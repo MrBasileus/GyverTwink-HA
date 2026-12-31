@@ -24,17 +24,27 @@
           "host": "IP address or host",
           "token": "Token"
         }
+      },
+      "confirm": {
+        "title": "GyverTwink · {host}",
+        "description": "Found a controller at {host}. Verify the address. Enter a token if authentication is enabled.",
+        "data": {
+          "token": "Token"
+        }
       }
     },
     "error": {
       "invalid_host": "Check the HTTP address",
       "cannot_connect": "Cannot connect to GyverTwink",
-      "invalid_auth": "Check the token. Wait one minute if locked out."
+      "invalid_auth": "Check the token. Wait one minute if locked out.",
+      "wrong_device": "A different controller responded"
     },
     "abort": {
       "already_configured": "Already configured",
       "reauth_successful": "Reauthenticated",
-      "reconfigure_successful": "Reconfigured"
-    }
+      "reconfigure_successful": "Reconfigured",
+      "not_supported": "Unsupported service"
+    },
+    "flow_title": "GyverTwink · {host}"
   }
 }
