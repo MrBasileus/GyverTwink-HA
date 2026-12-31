@@ -14,6 +14,7 @@ from .api import Client, ApiError, Unauthorized, address
 
 class GyverTwinkFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    MINOR_VERSION = 2
 
     async def async_step_user(self, user_input=None):
         return await self._form("user", user_input)

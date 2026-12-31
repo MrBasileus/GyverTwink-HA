@@ -15,6 +15,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class Info(Entity, SensorEntity):
+    _attr_entity_registry_visible_default = False
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator, key, name, icon, unit=None):

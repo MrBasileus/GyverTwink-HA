@@ -4,6 +4,7 @@ from datetime import timedelta
 import logging
 
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator, UpdateFailed
@@ -83,3 +84,17 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_migrate_entry(hass, entry):
+    """Сохранить прежние датчики для автоматизаций, скрыв дубли в интерфейсе."""
+    if entry.version != 1:
+        return False
+    if entry.minor_version < 2:
+        registry = er.async_get(hass)
+        for key in ("ledAm", "maxMa"):
+            entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}")
+            if entity_id and not registry.async_get(entity_id).hidden:
+                registry.async_update_entity(entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
+    return True

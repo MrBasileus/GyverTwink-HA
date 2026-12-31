@@ -95,7 +95,25 @@ async def test(folder, host, server, count):
             for action, expected in (("turn_on", "on"), ("turn_off", "off")):
                 await service("switch", action, entity_id=lookup("switch", key))
                 assert hass.states.get(lookup("switch", key)).state == expected
+        registry = entity_registry.async_get(hass)
+        assert "Активный эффект" in hass.states.get(entity("select")).name
+        for key, value in (("maxMa", 1800), ("ledAm", 100), ("maxMa", 0), ("maxMa", 1500)):
+            field = lookup("number", key)
+            assert registry.async_get(field).entity_category == "config"
+            assert hass.states.get(field).attributes["max"] == (coord.data["ledMax"] if key == "ledAm" else 25500)
+            await service("number", "set_value", entity_id=field, value=value)
+            assert (await coord.client.state())[key] == value
+            assert registry.async_get(lookup("sensor", key)).hidden
+        # Имитируем запись и видимые датчики версии 1.1.0.
         for key in ("maxMa", "ledAm"):
+            registry.async_update_entity(lookup("sensor", key), hidden_by=None)
+        hass.config_entries.async_update_entry(entry, minor_version=1)
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.minor_version == 2
+        coord = entry.runtime_data
+        for key in ("maxMa", "ledAm"):
+            assert registry.async_get(lookup("sensor", key)).hidden
             assert int(hass.states.get(lookup("sensor", key)).state) == coord.data[key]
         await coord.client.request("effect", {"n": 12, "show": 1})
         try:

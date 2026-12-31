@@ -54,7 +54,7 @@ class Client:
 
     async def state(self):
         state = await self.request("state")
-        if not {"fw","cur","count","bright","power","auto","rnd","period","ledAm","maxMa"} <= state.keys():
+        if not {"fw","cur","count","bright","power","auto","rnd","period","ledAm","ledMax","maxMa"} <= state.keys():
             raise ApiError
         if not isinstance(state["count"], int) or not 1 <= state["count"] <= 255:
             raise ApiError

@@ -6,7 +6,7 @@ from .effects import options
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([Effect(entry.runtime_data, "effect", "Эффект")])
+    async_add_entities([Effect(entry.runtime_data, "effect", "Активный эффект")])
 
 
 class Effect(Entity, SelectEntity):
