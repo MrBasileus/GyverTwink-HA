@@ -100,7 +100,7 @@ if __name__ == "__main__":
         sys.path.insert(0,folder)
         web=port(socket.SOCK_STREAM)
         env=dict(os.environ,GT_WEB_PORT=str(web),GT_FS_DIR=folder)
-        with subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else ROOT.parent/"GyverTwink_UkWood/tests/gt_host",str(port(socket.SOCK_DGRAM))],
+        with subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else ROOT.parent/"GyverTwink_MrBasileus/tests/gt_host",str(port(socket.SOCK_DGRAM))],
                               env=env,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL) as server:
             try:
                 asyncio.run(test(folder,f"127.0.0.1:{web}",server,int(sys.argv[2]) if len(sys.argv)>2 else 50))
