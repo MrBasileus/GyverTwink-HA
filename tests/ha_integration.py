@@ -11,6 +11,10 @@ import tempfile
 import aiohttp
 from homeassistant import bootstrap, core, loader
 
+from homeassistant.helpers import entity_registry
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.components.brands import _read_brand_file
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -71,6 +75,36 @@ async def test(folder, host, server, count):
         assert hass.states.get(entity("light")).attributes["brightness"]==91
         await service("light","turn_off")
         assert hass.states.get(entity("light")).state == "off"
+        integration = await loader.async_get_integration(hass, "gyvertwink")
+        assert integration.has_branding
+        for image in ("icon.png", "logo.png", "icon@2x.png", "dark_logo.png"):
+            assert _read_brand_file(Path(integration.file_path)/"brand", image), image
+
+        def lookup(domain, key):
+            uid = f"{entry.entry_id}_{key}"
+            return entity_registry.async_get(hass).async_get_entity_id(domain, "gyvertwink", uid)
+
+        choices = hass.states.get(entity("select")).attributes["options"]
+        assert len(choices) == count
+        await service("select", "select_option", option=choices[13])
+        assert coord.data["cur"] == 13 and not coord.data["power"]
+        for key, value in (("speed", 0), ("scale", 255), ("offMin", 123)):
+            await service("number", "set_value", entity_id=lookup("number", key), value=value)
+            assert float(hass.states.get(lookup("number", key)).state) == value
+        for key in ("fav", "offOn"):
+            for action, expected in (("turn_on", "on"), ("turn_off", "off")):
+                await service("switch", action, entity_id=lookup("switch", key))
+                assert hass.states.get(lookup("switch", key)).state == expected
+        for key in ("maxMa", "ledAm"):
+            assert int(hass.states.get(lookup("sensor", key)).state) == coord.data[key]
+        await coord.client.request("effect", {"n": 12, "show": 1})
+        try:
+            await coord.edit_effect("speed", 99)
+        except HomeAssistantError:
+            assert coord.data["cur"] == 12
+            assert (await coord.client.request("effect?n=13"))["speed"] == 0
+        else:
+            raise AssertionError("Ожидался отказ при смене эффекта")
         number, name = (35, "Фейерверк") if count > 35 else (25, "Дыхание")
         await service("light","turn_on",brightness=127,effect=f"{number}. {name}")
         assert coord.data["cur"]==number and coord.data["bright"]==127 and coord.data["power"]

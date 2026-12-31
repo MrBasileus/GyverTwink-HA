@@ -11,7 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpda
 from .api import Client, ApiError, Unauthorized
 
 DOMAIN = "gyvertwink"
-PLATFORMS = ["light", "switch", "button", "number", "scene"]
+PLATFORMS = ["light", "switch", "button", "number", "scene", "select", "sensor"]
 
 
 class Coordinator(DataUpdateCoordinator):
@@ -24,6 +24,10 @@ class Coordinator(DataUpdateCoordinator):
 
     async def _read(self):
         state = await self.client.state()
+        effect = await self.client.request(f"effect?n={state['cur']}")
+        if effect.get("n") != state["cur"]:
+            raise ApiError
+        state["effect"] = {key: effect[key] for key in ("fav", "speed", "scale")}
         saved = await self.client.request("scenes")
         state["scenes"] = {s["i"]: s["name"] for s in saved["scenes"]}
         return state
@@ -37,9 +41,16 @@ class Coordinator(DataUpdateCoordinator):
             except (ApiError, KeyError, TypeError) as err:
                 raise UpdateFailed("GyverTwink unavailable") from err
 
-    async def command(self, *commands):
+    async def edit_effect(self, key, value):
+        target = self.data["cur"]
+        await self.command(("effect", {"n": target, key: value}), target=target)
+
+    async def command(self, *commands, target=None):
         async with self.lock:
             try:
+                if target is not None and (await self.client.state())["cur"] != target:
+                    self.async_set_updated_data(await self._read())
+                    raise HomeAssistantError("Эффект сменился. Проверьте выбор и повторите.")
                 for path, data in commands:
                     await self.client.request(path, data)
                 self.async_set_updated_data(await self._read())
