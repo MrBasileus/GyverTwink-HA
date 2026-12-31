@@ -1,4 +1,4 @@
-"""Управление гирляндой по локальной сети."""
+"""Управление гирляндой по локальной сети. Интеграцию разработал OpenAI Codex по заданиям MrBasileus."""
 import asyncio
 from datetime import timedelta
 import logging

@@ -1,5 +1,7 @@
 # GyverTwink для Home Assistant
 
+**Разработка с ИИ.** Интеграцию GyverTwink для Home Assistant, её тесты и документацию разработал OpenAI Codex по заданиям MrBasileus. Интеграция использует HTTP API прошивки UkWood на базе проекта AlexGyver.
+
 Управляйте гирляндой ESP8266 из Home Assistant по локальной сети. Интеграция использует HTTP API UkWood. MQTT и облако не нужны.
 
 ## Совместимость

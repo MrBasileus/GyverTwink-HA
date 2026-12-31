@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "GyverTwink",
-        "description": "Enter the local address, e.g. 192.168.1.50. Enter the token again if protection is enabled.",
+        "description": "Enter the local address, e.g. 192.168.1.50. Enter the token again if protection is enabled.\n\nOpenAI Codex developed this integration at the request of MrBasileus.",
         "data": {
           "host": "IP address or host",
           "token": "Token"
@@ -11,7 +11,7 @@
       },
       "reconfigure": {
         "title": "GyverTwink",
-        "description": "Enter the local address, e.g. 192.168.1.50. Enter the token again if protection is enabled.",
+        "description": "Enter the local address, e.g. 192.168.1.50. Enter the token again if protection is enabled.\n\nOpenAI Codex developed this integration at the request of MrBasileus.",
         "data": {
           "host": "IP address or host",
           "token": "Token"
@@ -19,7 +19,7 @@
       },
       "reauth_confirm": {
         "title": "GyverTwink",
-        "description": "Enter the local address, e.g. 192.168.1.50. Enter the token again if protection is enabled.",
+        "description": "Enter the local address, e.g. 192.168.1.50. Enter the token again if protection is enabled.\n\nOpenAI Codex developed this integration at the request of MrBasileus.",
         "data": {
           "host": "IP address or host",
           "token": "Token"
